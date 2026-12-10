@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>Sight Word Bricks</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    background: #d7c4a0;
+    color: #2b2118;
+    display: grid;
+    place-items: center;
+    padding: 10px;
+    touch-action: manipulation;
+  }
+  .app {
+    width: min(560px, 100%);
+    background: #efe4c0;
+    border: 4px solid #5c3a21;
+    border-radius: 20px;
+    padding: 14px;
+    box-shadow: 0 10px 0 #3d2914;
+  }
+  h1 { font-size: clamp(1.4rem, 5vw, 1.85rem); }
+  .sub { color: #5c3a21; margin: 6px 0 12px; line-height: 1.35; font-weight: 700; }
+  [data-screen][hidden] { display: none !important; }
+  .hud { display: flex; justify-content: space-between; font-weight: 900; margin-bottom: 10px; }
+  .stage {
+    background: repeating-linear-gradient(90deg, #cbb48a 0 28px, #c3ab80 28px 56px);
+    border: 4px solid #5c3a21;
+    border-radius: 16px;
+    min-height: 210px;
+    padding: 16px 10px 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .word-stack { display: flex; flex-direction: column; align-items: center; }
+  .row { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; }
+  .brick {
+    --c: #f4d03f;
+    width: 54px; height: 52px;
+    background: var(--c);
+    border: 3px solid #2b2118;
+    border-radius: 8px 8px 6px 6px;
+    position: relative;
+    font-weight: 900;
+    font-size: 1.45rem;
+    display: grid;
+    place-items: center;
+    color: #1b1630;
+    box-shadow: 0 4px 0 #00000033, inset 0 2px 0 #ffffff66;
+    cursor: pointer;
+    user-select: none;
+  }
+  .brick::before {
+    content: "";
+    position: absolute; top: -9px; left: 50%;
+    width: 18px; height: 10px; margin-left: -9px;
+    background: var(--c);
+    border: 3px solid #2b2118;
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
+  }
+  .brick.ghost {
+    background: #efe4c0;
+    color: transparent;
+    box-shadow: none;
+    border-style: dashed;
+  }
+  .brick.ghost::before { background: #efe4c0; border-style: dashed; border-bottom: 0; }
+  .base {
+    min-width: 120px;
+    height: 44px;
+    padding: 0 14px;
+    background: #e67e22;
+    border: 3px solid #2b2118;
+    border-radius: 8px;
+    font-weight: 900;
+    font-size: 1.25rem;
+    display: grid;
+    place-items: center;
+    margin-top: 2px;
+    letter-spacing: .04em;
+  }
+  .tray {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    min-height: 64px;
+  }
+  .tray .brick { width: 58px; height: 56px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
+  button.big {
+    min-height: 52px; min-width: 44%;
+    padding: 10px 14px;
+    border: 3px solid #2b2118;
+    border-radius: 14px;
+    background: #4c3f8a;
+    color: #fff6e0;
+    font-weight: 900;
+    font-size: 1.1rem;
+    cursor: pointer;
+  }
+  button.ok { background: #2e7d32; }
+  button.ghost { background: transparent; color: #5c3a21; }
+  .msg { min-height: 1.4em; text-align: center; font-weight: 900; margin-top: 8px; }
+  .msg.good { color: #1b7a4e; }
+  .msg.teach { color: #1565c0; }
+  footer { margin-top: 12px; text-align: center; font-size: .75rem; color: #6d4c41; }
+  .stars { font-size: 1.5rem; letter-spacing: .12em; margin: 8px 0; text-align: center; }
+</style>
+</head>
+<body>
+<main class="app">
+  <section data-screen="cover">
+    <h1>Sight Word Bricks</h1>
+    <p class="sub">Tap the letter bricks. Build the word. Read it. Then next word.</p>
+    <div class="actions">
+      <button class="big ok" type="button" id="btnStart">Start</button>
+    </div>
+  </section>
+
+  <section data-screen="play" hidden>
+    <div class="hud"><span id="stars">★ 0</span><span id="left">Word 1 / 14</span></div>
+    <div class="stage">
+      <div class="word-stack">
+        <div class="row" id="slots"></div>
+        <div class="base" id="baseWord"></div>
+      </div>
+    </div>
+    <p class="sub" style="text-align:center;margin:10px 0 0;">Letter bricks</p>
+    <div class="tray" id="tray"></div>
+    <p class="msg" id="msg"></p>
+    <div class="actions">
+      <button class="big ghost" type="button" id="btnClear">Clear</button>
+      <button class="big ok" type="button" id="btnCheck">Check</button>
+    </div>
+  </section>
+
+  <section data-screen="result" hidden>
+    <h1 id="resultTitle">Well done!</h1>
+    <p class="stars" id="resultStars"></p>
+    <p class="msg good" id="resultMsg">You built the sight words.</p>
+    <div class="actions">
+      <button class="big ok" type="button" id="btnAgain">Play again</button>
+      <button class="big ghost" type="button" id="btnCover">Cover</button>
+    </div>
+  </section>
+  <footer>Designed by Bernice Lam</footer>
+</main>
+<script>
+const WORDS = ["like","for","go","the","big","she","look","play","see","that","you","do","he","this"];
+const COLORS = ["#f4d03f","#ef9a9a","#90caf9","#66bb6a","#ffb74d","#ce93d8","#80cbc4"];
+const state = { screen: "cover", i: 0, stars: 0, built: [] };
+function $(s){ return document.querySelector(s); }
+function go(name){
+  state.screen = name;
+  document.querySelectorAll("[data-screen]").forEach(el => { el.hidden = el.dataset.screen !== name; });
+}
+function speakGB(text){
+  if (!("speechSynthesis" in window) || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "en-GB"; u.rate = 0.85;
+  const v = (speechSynthesis.getVoices() || []).find(x => /en-GB/i.test(x.lang));
+  if (v) u.voice = v;
+  speechSynthesis.speak(u);
+}
+function shuffle(a){
+  const x = a.slice();
+  for (let i = x.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [x[i], x[j]] = [x[j], x[i]];
+  }
+  return x;
+}
+function word(){ return WORDS[state.i]; }
+function render(){
+  const w = word();
+  $("#baseWord").textContent = w;
+  $("#left").textContent = "Word " + (state.i + 1) + " / " + WORDS.length;
+  $("#stars").textContent = "★ " + state.stars;
+  $("#msg").textContent = "";
+  $("#msg").className = "msg";
+  state.built = [];
+  const slots = $("#slots");
+  slots.innerHTML = "";
+  w.split("").forEach(() => {
+    const d = document.createElement("div");
+    d.className = "brick ghost";
+    slots.appendChild(d);
+  });
+  const tray = $("#tray");
+  tray.innerHTML = "";
+  const letters = shuffle(w.split(""));
+  letters.forEach((ch, n) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "brick";
+    b.textContent = ch;
+    b.style.setProperty("--c", COLORS[n % COLORS.length]);
+    b.addEventListener("click", () => pick(b, ch));
+    tray.appendChild(b);
+  });
+}
+function pick(btn, ch){
+  const w = word();
+  if (state.built.length >= w.length) return;
+  state.built.push(ch);
+  btn.remove();
+  const slot = $("#slots").children[state.built.length - 1];
+  slot.className = "brick";
+  slot.textContent = ch;
+  slot.style.setProperty("--c", btn.style.getPropertyValue("--c") || COLORS[0]);
+  speakGB(ch);
+}
+function clearWord(){ render(); }
+function check(){
+  const w = word();
+  const got = state.built.join("");
+  const msg = $("#msg");
+  if (got.length < w.length) {
+    msg.className = "msg teach";
+    msg.textContent = "Build all the letters.";
+    return;
+  }
+  if (got === w) {
+    state.stars += 1;
+    msg.className = "msg good";
+    msg.textContent = "Yes! " + w;
+    speakGB(w);
+    $("#stars").textContent = "★ " + state.stars;
+    setTimeout(() => {
+      state.i += 1;
+      if (state.i >= WORDS.length) showResult();
+      else render();
+    }, 900);
+  } else {
+    msg.className = "msg teach";
+    msg.textContent = "Look at the word. Try again.";
+    speakGB(w);
+  }
+}
+function showResult(){
+  const n = WORDS.length, s = state.stars;
+  $("#resultStars").textContent = Array.from({length:n}, (_,i) => i < s ? "★" : "☆").join(" ");
+  $("#resultTitle").textContent = s === n ? "Well done!" : "Nice try!";
+  $("#resultMsg").textContent = "You built " + s + " sight words.";
+  go("result");
+}
+function start(){
+  state.i = 0; state.stars = 0;
+  go("play");
+  render();
+}
+$("#btnStart").onclick = start;
+$("#btnAgain").onclick = start;
+$("#btnCover").onclick = () => go("cover");
+$("#btnClear").onclick = clearWord;
+$("#btnCheck").onclick = check;
+</script>
+</body>
+</html>
